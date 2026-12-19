@@ -46,17 +46,18 @@ class Zone(str, Enum):
     """
 
     GREEN = "green"  # є світло
-    YELLOW = "yellow"  # електропостачання можливе
-    RED = "red"  # відключення (заплановане або актуальне)
+    YELLOW = "yellow"  # відключення можливе / заживлення-знеструмлення
+    RED = "red"  # відключення (прогнозоване або додаткове)
 
 
-# Відповідність типів з API кольорам на сайті (див. легенду під таблицею).
-# Невідомі типи у day_slots трактуються як зелена зона.
+# Відповідність типів з API кольорам на сайті (див. легенду під таблицею,
+# кольори — у /css/app.css). Невідомі типи у day_slots трактуються як зелена зона.
 ZONE_BY_TYPE = {
-    "ENABLE": Zone.GREEN,  # «Є світло»
-    "PROBABLY_OFF": Zone.YELLOW,  # «Електропостачання можливе»
-    "OFF": Zone.RED,  # «Заплановане відключення»
-    "SURE_OFF": Zone.RED,  # «Актуальне відключення»
+    "ENABLE": Zone.GREEN,  # «Є світло» (зелений)
+    "POSSIBLE_OUTAGE": Zone.YELLOW,  # «Відключення можливе» (блідо-жовтий)
+    "PROBABLY_OFF": Zone.YELLOW,  # «Заживлення/знеструмлення» (жовтий)
+    "OFF": Zone.RED,  # «Прогнозоване відключення» (рожевий)
+    "SURE_OFF": Zone.RED,  # «Додаткове відключення» (червоний)
 }
 
 
@@ -136,9 +137,15 @@ class Snapshot:
             # На одну дату може бути кілька графіків; вони накладаються.
             for item in schedule.get("series") or []:
                 key = (item["outage_queue_id"], item["time_series_id"])
-                # Як на сайті: SURE_OFF не перезаписується, інакше діє останній запис.
-                if cells.get(key) != "SURE_OFF":
-                    cells[key] = item["type"]
+                # Як на сайті (initTable у /js/app.js): порожня клітинка
+                # заповнюється будь-яким типом; наявний SURE_OFF не
+                # перезаписується, а POSSIBLE_OUTAGE не перезаписує нічого.
+                # В інших випадках діє останній запис.
+                type_ = item["type"]
+                if key not in cells or (
+                    cells[key] != "SURE_OFF" and type_ != "POSSIBLE_OUTAGE"
+                ):
+                    cells[key] = type_
         # Хеш рахуємо лише по графіках (без fetched_at), щоб однакові дані
         # давали однаковий digest незалежно від часу запиту.
         digest = hashlib.sha256(
