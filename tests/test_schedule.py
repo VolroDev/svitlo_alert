@@ -74,5 +74,30 @@ class ScheduleTest(unittest.TestCase):
         self.assertEqual(parts[-1].end, at(0) + timedelta(days=1))
 
 
+class PossibleOutageTest(unittest.TestCase):
+    def test_possible_outage_is_yellow(self):
+        # 4.1: 06:00-07:00 «Відключення можливе», 07:00-07:30 відключення
+        series = [cell(13, "POSSIBLE_OUTAGE"), cell(14, "POSSIBLE_OUTAGE"), cell(15, "OFF")]
+        snap = Snapshot.from_raw(make_raw(series))
+        change = next_change(snap.timeline(21, at(5, 30)), at(5, 30))
+        self.assertEqual(change, Change(at(6), Zone.GREEN, Zone.YELLOW))
+        change = next_change(snap.timeline(21, at(6, 30)), at(6, 30))
+        self.assertEqual(change, Change(at(7), Zone.YELLOW, Zone.RED))
+
+    def test_possible_outage_does_not_override(self):
+        # Як на сайті: POSSIBLE_OUTAGE не перезаписує наявний запис,
+        # але інші типи перезаписують POSSIBLE_OUTAGE.
+        series = [
+            cell(13, "OFF"), cell(13, "POSSIBLE_OUTAGE"),
+            cell(14, "POSSIBLE_OUTAGE"), cell(14, "OFF"),
+            cell(15, "SURE_OFF"), cell(15, "PROBABLY_OFF"),
+        ]
+        snap = Snapshot.from_raw(make_raw(series))
+        cells = snap.days[at(0).date()]
+        self.assertEqual(cells[(21, 13)], "OFF")
+        self.assertEqual(cells[(21, 14)], "OFF")
+        self.assertEqual(cells[(21, 15)], "SURE_OFF")
+
+
 if __name__ == "__main__":
     unittest.main()

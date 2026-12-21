@@ -8,7 +8,7 @@ from .schedule import Change, Slot, Zone, current_slot, merge_slots, next_change
 ZONE_ICON = {Zone.GREEN: "🟢", Zone.YELLOW: "🟡", Zone.RED: "🔴"}
 ZONE_NAME = {
     Zone.GREEN: "зелена зона (є світло)",
-    Zone.YELLOW: "жовта зона (електропостачання можливе)",
+    Zone.YELLOW: "жовта зона (відключення можливе)",
     Zone.RED: "червона зона (відключення)",
 }
 
